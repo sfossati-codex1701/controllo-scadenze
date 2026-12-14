@@ -1,0 +1,43 @@
+name: controllo-scadenze
+services:
+  app:
+    build: .
+    image: controllo-scadenze:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_MODE: production
+      TRUST_PROXY: "1"
+    volumes:
+      - dati:/data
+  promemoria:
+    image: controllo-scadenze:local
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      APP_MODE: production
+    command: ["sh", "-c", "while true; do flask --app app promemoria || echo 'Errore durante l’aggiornamento dei promemoria'; sleep 900; done"]
+    healthcheck:
+      disable: true
+    volumes:
+      - dati:/data
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Impostare APP_DOMAIN in .env}
+      NO_PROXY: app,localhost,127.0.0.1
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificati:/data
+      - configurazione_proxy:/config
+volumes:
+  dati:
+  certificati:
+  configurazione_proxy:
